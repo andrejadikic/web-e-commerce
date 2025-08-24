@@ -1,0 +1,76 @@
+server:
+    port: 8080
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+
+spring:
+  application:
+        name: api-gateway
+  data:
+    redis:
+      port: 6379
+#  security:
+#    oauth2:
+#      resourceserver:
+#        jwt:
+#          jwk-set-uri: http://localhost:9000/.well-known/jwks.json
+#      client:
+#        registration:
+#          my-client:
+#            client-id: gateway
+#            client-secret: secret
+#            provider: my-provider
+#            authorization-grant-type: authorization_code
+#            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+#        provider:
+#          my-provider:
+#            issuer-uri: http://localhost:9000/realms/myrealm
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: true
+          default-filters:
+            - StripPrefix=1
+          routes:
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/users/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: userCircuit
+                    fallbackUri: forward:/fallback/user
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
+                    redis-rate-limiter.requestedTokens: 1
+                - name: Retry
+                  args:
+                    retries: 3
+                    statuses: BAD_GATEWAY, SERVICE_UNAVAILABLE, GATEWAY_TIMEOUT
+                    methods: GET, POST
+
+            - id: catalog-service
+              uri: lb://catalog-service
+              predicates:
+                - Path=/catalog/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: catalogCircuit
+                    fallbackUri: forward:/fallback/catalog
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: '*'

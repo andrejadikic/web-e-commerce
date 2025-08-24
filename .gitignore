@@ -1,0 +1,14 @@
+# Gradle
+/build/
+.gradle/
+out/
+*.iml
+
+# IntelliJ
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Docker
+**/build/libs/
